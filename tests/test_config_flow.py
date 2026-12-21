@@ -7,6 +7,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.braai.const import CONF_MEAT_SENSORS, CONF_PIT_SENSOR, DOMAIN
 
@@ -62,6 +63,33 @@ async def test_reauth_replaces_key(hass: HomeAssistant, aioclient_mock, state, e
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.data[CONF_API_KEY] == "new-key"
+
+
+async def test_reauth_moves_entry_to_new_key_id(hass: HomeAssistant, aioclient_mock, state, entry) -> None:
+    entry.add_to_hass(hass)
+    new_state = {**state, "key": {**state["key"], "tokenId": "tok-new"}}
+    aioclient_mock.get(STATE_URL, json=new_state)
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "new-key"})
+    assert result["reason"] == "reauth_successful"
+    assert entry.unique_id == "tok-new"
+
+    # Adding the replacement key again is now caught as a duplicate.
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "new-key"})
+    assert result["reason"] == "already_configured"
+
+
+async def test_reauth_refuses_key_another_entry_uses(hass: HomeAssistant, aioclient_mock, state, entry) -> None:
+    entry.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN, title="Braai 2", unique_id="tok-other", data={CONF_API_KEY: "other"})
+    other.add_to_hass(hass)
+    aioclient_mock.get(STATE_URL, json={**state, "key": {**state["key"], "tokenId": "tok-other"}})
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "other"})
+    assert result["reason"] == "already_configured"
+    assert entry.unique_id == "tok-ha"
+    assert entry.data[CONF_API_KEY] != "other"
 
 
 async def test_options_flow_picks_sensors(hass: HomeAssistant, aioclient_mock, state, entry) -> None:

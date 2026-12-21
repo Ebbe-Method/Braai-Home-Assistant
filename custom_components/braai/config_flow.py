@@ -74,9 +74,16 @@ class BraaiConfigFlow(ConfigFlow, domain=DOMAIN):
             key = user_input[CONF_API_KEY].strip()
             state, errors = await _check_key(self, key)
             if state is not None:
-                # A new key is a new box row in Braai, so its id changes. Keep this entry anyway.
+                # A new key is a new box row in Braai, so its id changes. Move this entry to the
+                # new id, so adding the same key again is caught as a duplicate.
+                reauth_entry = self._get_reauth_entry()
+                token_id = state["key"]["tokenId"]
+                other = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, token_id)
+                if other is not None and other.entry_id != reauth_entry.entry_id:
+                    return self.async_abort(reason="already_configured")
                 return self.async_update_reload_and_abort(
-                    self._get_reauth_entry(),
+                    reauth_entry,
+                    unique_id=token_id,
                     data_updates={CONF_API_KEY: key},
                 )
         return self.async_show_form(
