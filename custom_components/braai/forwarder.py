@@ -149,17 +149,34 @@ class BraaiForwarder:
         """The post body's devices: one probe per meat sensor and one gauge for the pit."""
         now = now or dt_util.utcnow()
         devices: list[dict[str, Any]] = []
-        used: set[str] = set()
+        sensors = [(entity_id, "probe", "tip") for entity_id in self.meat_sensors]
+        if self.pit_sensor:
+            sensors.append((self.pit_sensor, "gauge", "grill"))
 
-        def add(entity_id: str, kind: str, slot: str) -> None:
+        # Give every configured sensor its address up front, whether or not it has
+        # a reading now, so a sensor never takes over a sibling's address (and
+        # its history in Braai) while that sibling is unavailable.
+        addresses: dict[str, str] = {}
+        used: set[str] = set()
+        for entity_id, _kind, _slot in sensors:
+            if entity_id in addresses:
+                continue
+            address = self._address(entity_id, used)
+            if address in used:
+                continue
+            used.add(address)
+            addresses[entity_id] = address
+
+        sent: set[str] = set()
+        for entity_id, kind, slot in sensors:
+            address = addresses.get(entity_id)
+            if address is None or address in sent:
+                continue
             state = self.hass.states.get(entity_id)
             value = temperature_f(state, now)
             if value is None or state is None:
-                return
-            address = self._address(entity_id, used)
-            if address in used:
-                return
-            used.add(address)
+                continue
+            sent.add(address)
             devices.append(
                 {
                     "address": address,
@@ -172,11 +189,6 @@ class BraaiForwarder:
                     },
                 }
             )
-
-        for entity_id in self.meat_sensors:
-            add(entity_id, "probe", "tip")
-        if self.pit_sensor:
-            add(self.pit_sensor, "gauge", "grill")
         return devices
 
     async def _async_tick(self, now: datetime) -> None:

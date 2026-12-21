@@ -169,3 +169,37 @@ def test_synthetic_address_is_stable_and_local() -> None:
     assert first != synthetic_address("entry", "sensor.other")
     octet = int(first.split(":")[0], 16)
     assert octet & 0x02 and not octet & 0x01
+
+
+async def test_sibling_keeps_its_address_when_first_probe_drops(hass: HomeAssistant, aioclient_mock, state) -> None:
+    """Two probes on one device: the second never borrows the first's address."""
+    from homeassistant.helpers import entity_registry as er
+
+    entry = MockConfigEntry(
+        domain="braai",
+        title="Braai (Home Assistant)",
+        unique_id="tok-ha",
+        data={"api_key": "k"},
+        options={CONF_MEAT_SENSORS: ["sensor.probe_1", "sensor.probe_2"]},
+    )
+    entry.add_to_hass(hass)
+    hub_entry = MockConfigEntry(domain="chefiq_ble")
+    hub_entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=hub_entry.entry_id,
+        connections={(dr.CONNECTION_BLUETOOTH, "ec:e3:34:aa:9e:66")},
+    )
+    registry = er.async_get(hass)
+    for n in (1, 2):
+        registry.async_get_or_create(
+            "sensor", "chefiq_ble", f"probe-{n}", suggested_object_id=f"probe_{n}", device_id=device.id
+        )
+    hass.states.async_set("sensor.probe_1", "unavailable", {"unit_of_measurement": "°F"})
+    hass.states.async_set("sensor.probe_2", "140", {"unit_of_measurement": "°F", "device_class": "temperature"})
+
+    aioclient_mock.get(STATE_URL, json=state)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    devices = entry.runtime_data.forwarder.build_devices()
+    assert [d["address"] for d in devices] == [synthetic_address(entry.entry_id, "sensor.probe_2")]
