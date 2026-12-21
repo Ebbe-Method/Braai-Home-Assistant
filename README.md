@@ -1,10 +1,29 @@
-# Braai for Home Assistant
+![Braai for Home Assistant](https://raw.githubusercontent.com/Ebbe-Method/Braai-Home-Assistant/main/docs/banner.png)
+
+[![Release](https://img.shields.io/github/v/release/Ebbe-Method/Braai-Home-Assistant?style=flat-square&color=ea580c)](https://github.com/Ebbe-Method/Braai-Home-Assistant/releases)
+[![Validate](https://img.shields.io/github/actions/workflow/status/Ebbe-Method/Braai-Home-Assistant/validate.yml?branch=main&style=flat-square&label=validate)](https://github.com/Ebbe-Method/Braai-Home-Assistant/actions/workflows/validate.yml)
+[![Home Assistant 2025.6+](https://img.shields.io/badge/Home%20Assistant-2025.6%2B-41bdf5?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 Your BBQ cook from [Braai](https://braai.ai) in Home Assistant, and Home Assistant's thermometers in Braai. Both halves are optional.
 
+![Example Home Assistant dashboard with Braai](https://raw.githubusercontent.com/Ebbe-Method/Braai-Home-Assistant/main/docs/preview.png)
+
+*An example dashboard built from the Braai entities.*
+
+## Get started in 3 steps
+
+1. **Install.** Install **Braai** from the Marketplace and restart Home Assistant.
+2. **Get a key.** In Braai, open **My gear > Thermometers > Home Assistant** and select **Get a key**. Braai shows it once.
+3. **Connect.** In Home Assistant, go to **Settings > Devices & services > Add integration > Braai** and paste the key.
+
+Optional: open the integration's **Configure** to pick thermometers to send to Braai.
+
 ## What you get
 
-**From Braai into Home Assistant** (polled every 30 seconds):
+### 🔥 From Braai into Home Assistant
+
+Updated every 30 seconds.
 
 | Entity | What it shows |
 | --- | --- |
@@ -21,18 +40,15 @@ Your BBQ cook from [Braai](https://braai.ai) in Home Assistant, and Home Assista
 
 Temperatures follow your Home Assistant unit system.
 
-**From Home Assistant into Braai** (optional): pick up to 8 meat probes and one grill sensor that Home Assistant already reads (Chef iQ, ThermoPro, Inkbird, ESPHome and so on). Every 15 seconds Home Assistant sends them to Braai the same way a Braai grill box does, and Braai puts them on the running cook. When a sensor belongs to a Bluetooth device, its address is sent, so probes you picked for a cook in Braai match.
+### 🌡️ From Home Assistant into Braai (optional)
 
-## Install
+Pick up to 8 meat probes and one grill sensor that Home Assistant already reads (Chef iQ, ThermoPro, Inkbird, ESPHome and so on). Every 15 seconds Home Assistant sends them to Braai the same way a Braai grill box does, and Braai puts them on the running cook. When a sensor belongs to a Bluetooth device, its address is sent, so probes you picked for a cook in Braai match.
 
-1. In Home Assistant, open **Marketplace**, search for **Braai** and install it. If it is not listed yet, add `https://github.com/Ebbe-Method/Braai-Home-Assistant` as a custom repository first. Restart Home Assistant.
-2. In Braai, open **My gear > Thermometers > Home Assistant** and select **Get a key**. Braai shows the key once.
-3. In Home Assistant, go to **Settings > Devices & services > Add integration > Braai** and paste the key.
-4. Optional: open the Braai integration's **Configure** to pick the sensors to send to Braai.
+## Disconnect
 
-To disconnect, remove the key in Braai (Home Assistant then asks for a new one) or delete the integration in Home Assistant.
+Remove the key in Braai (Home Assistant then asks for a new one), or delete the integration in Home Assistant.
 
-## Automation ideas
+## 💡 Automation ideas
 
 - Flash a light or send a phone notification when **Next step time** arrives.
 - Announce on a speaker when **Meat temperature** is within 5 degrees of **Target temperature**.
@@ -45,7 +61,9 @@ To disconnect, remove the key in Braai (Home Assistant then asks for a new one) 
 
 The key is a Braai grill box key labelled "Home Assistant". It can read your current cook and grill box readings and send temperatures. Like a grill box, sent temperatures can start a planned cook when the grill heats up. It cannot change plans or see anything else on your account.
 
-## Development
+<details>
+<summary><strong>Development</strong></summary>
+
 
 ```bash
 python3.13 -m venv .venv && . .venv/bin/activate
@@ -55,3 +73,5 @@ ruff check custom_components tests
 ```
 
 The source lives in the Braai app repo under `integrations/home-assistant/`, next to the Braai endpoints it calls, and is copied to the public repo for release.
+
+</details>
