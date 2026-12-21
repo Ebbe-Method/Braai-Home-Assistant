@@ -35,3 +35,30 @@ jobs:
       - run: pip install -r requirements_test.txt ruff
       - run: ruff check custom_components tests && ruff format --check custom_components tests
       - run: pytest -q
+
+  # Publishes a release when a push to main raises "version" in manifest.json.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [hassfest, marketplace, tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version custom_components/braai/manifest.json)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::manifest.json version '$version' is not X.Y.Z"
+            exit 1
+          fi
+          latest=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName | ltrimstr("v")' | sort -V | tail -n 1)
+          if [[ "$(printf '%s\n%s\n' "${latest:-0.0.0}" "$version" | sort -V | tail -n 1)" == "${latest:-0.0.0}" ]]; then
+            echo "v$version is not newer than v$latest, nothing to release."
+            exit 0
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --generate-notes --latest
