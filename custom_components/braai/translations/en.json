@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Braai",
+        "description": "Paste the Home Assistant key from Braai. Get one at {settings_url} (sign in, open Home Assistant, then Get a key).",
+        "data": { "api_key": "Key" },
+        "data_description": { "api_key": "Braai shows the key once. You can remove it in Braai at any time." }
+      },
+      "reauth_confirm": {
+        "title": "Braai needs a new key",
+        "description": "Braai no longer accepts this key. It may have been removed. Get a new one at {settings_url} and paste it here.",
+        "data": { "api_key": "Key" }
+      }
+    },
+    "error": {
+      "invalid_auth": "Braai did not accept that key. Check you copied all of it, or get a new one.",
+      "cannot_connect": "Could not reach Braai. Try again in a minute."
+    },
+    "abort": {
+      "already_configured": "This key is already set up.",
+      "reauth_successful": "Braai accepts the new key."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Send temperatures to Braai",
+        "description": "Optional. Pick thermometers Home Assistant already sees, and Braai puts their readings on the cook you have running, the same way a grill box does.",
+        "data": {
+          "meat_sensors": "Meat probes",
+          "pit_sensor": "Grill or pit temperature"
+        },
+        "data_description": {
+          "meat_sensors": "Up to 8. The first one is Braai's main meat probe.",
+          "pit_sensor": "The temperature inside the grill."
+        }
+      }
+    },
+    "error": {
+      "too_many_probes": "Pick 8 meat probes or fewer.",
+      "pit_is_probe": "The grill sensor is also picked as a meat probe."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cook": { "name": "Cook" },
+      "phase": {
+        "name": "Cook phase",
+        "state": { "idle": "Nothing cooking", "planned": "Planned", "cooking": "Cooking", "resting": "Resting" }
+      },
+      "serve_time": { "name": "Serve time" },
+      "started": { "name": "Started" },
+      "next_step": { "name": "Next step" },
+      "next_step_time": { "name": "Next step time" },
+      "minutes_behind": { "name": "Minutes behind" },
+      "progress": { "name": "Progress" },
+      "target_temperature": { "name": "Target temperature" },
+      "meat_temperature": { "name": "Meat temperature" },
+      "meat_2_temperature": { "name": "Meat 2 temperature" },
+      "meat_3_temperature": { "name": "Meat 3 temperature" },
+      "ambient_temperature": { "name": "Ambient temperature" },
+      "pit_temperature": { "name": "Pit temperature" },
+      "last_sent": { "name": "Last sent to Braai" },
+      "box_gauge": { "name": "Grill gauge" },
+      "box_probe": { "name": "{probe}" }
+    },
+    "binary_sensor": {
+      "cooking": { "name": "Cooking" },
+      "running_late": { "name": "Running late" },
+      "start_prompt": { "name": "Cook waiting to start" },
+      "box_online": { "name": "Online" }
+    }
+  }
+}

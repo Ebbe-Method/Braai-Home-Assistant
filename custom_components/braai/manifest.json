@@ -1,0 +1,13 @@
+{
+  "domain": "braai",
+  "name": "Braai",
+  "codeowners": ["@robweidner"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Ebbe-Method/Braai-Home-Assistant",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Ebbe-Method/Braai-Home-Assistant/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

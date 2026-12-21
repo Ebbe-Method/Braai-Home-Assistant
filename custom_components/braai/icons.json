@@ -1,0 +1,30 @@
+{
+  "entity": {
+    "sensor": {
+      "cook": { "default": "mdi:grill" },
+      "phase": {
+        "default": "mdi:grill-outline",
+        "state": { "idle": "mdi:grill-outline", "planned": "mdi:calendar-clock", "cooking": "mdi:fire", "resting": "mdi:timer-sand" }
+      },
+      "serve_time": { "default": "mdi:silverware-fork-knife" },
+      "started": { "default": "mdi:fire" },
+      "next_step": { "default": "mdi:format-list-checks" },
+      "next_step_time": { "default": "mdi:clock-outline" },
+      "minutes_behind": { "default": "mdi:clock-alert-outline" },
+      "progress": { "default": "mdi:progress-check" },
+      "target_temperature": { "default": "mdi:thermometer-check" },
+      "meat_temperature": { "default": "mdi:thermometer-probe" },
+      "meat_2_temperature": { "default": "mdi:thermometer-probe" },
+      "meat_3_temperature": { "default": "mdi:thermometer-probe" },
+      "pit_temperature": { "default": "mdi:grill" },
+      "last_sent": { "default": "mdi:cloud-upload-outline" },
+      "box_gauge": { "default": "mdi:grill" },
+      "box_probe": { "default": "mdi:thermometer-probe" }
+    },
+    "binary_sensor": {
+      "cooking": { "default": "mdi:fire" },
+      "running_late": { "default": "mdi:clock-alert-outline" },
+      "start_prompt": { "default": "mdi:play-circle-outline" }
+    }
+  }
+}
