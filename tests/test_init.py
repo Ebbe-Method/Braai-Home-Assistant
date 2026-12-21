@@ -47,6 +47,32 @@ async def test_setup_creates_cook_and_box_entities(hass: HomeAssistant, aioclien
     assert hass.states.get("sensor.braai_last_sent_to_braai") is None
 
 
+async def test_removed_box_takes_its_device_along(hass: HomeAssistant, aioclient_mock, state, entry) -> None:
+    aioclient_mock.get(STATE_URL, json=state)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = dr.async_get(hass)
+    names = {d.name for d in dr.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert names == {"Braai", "Backyard box"}
+
+    # A failed read keeps the device.
+    coordinator = entry.runtime_data.coordinator
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(STATE_URL, status=503)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert len(dr.async_entries_for_config_entry(registry, entry.entry_id)) == 2
+
+    state["live"]["boxes"] = []
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(STATE_URL, json=state)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [d.name for d in dr.async_entries_for_config_entry(registry, entry.entry_id)] == ["Braai"]
+    assert hass.states.get("binary_sensor.backyard_box_online") is None
+
+
 async def test_metric_homes_see_celsius(hass: HomeAssistant, aioclient_mock, state, entry) -> None:
     aioclient_mock.get(STATE_URL, json=state)
     entry.add_to_hass(hass)
