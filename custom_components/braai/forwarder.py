@@ -25,12 +25,15 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .api import BraaiAuthError, BraaiClient, BraaiError, BraaiRateLimitedError
-from .const import CONF_MEAT_SENSORS, CONF_PIT_SENSOR, FORWARD_INTERVAL, FORWARD_MAX_AGE, MAX_MEAT_SENSORS
+from .const import CONF_MEAT_SENSORS, CONF_PIT_SENSOR, DOMAIN, FORWARD_INTERVAL, FORWARD_MAX_AGE, MAX_MEAT_SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
 MAC = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
 PROTOCOL = "home_assistant"
+# "Probe 2", "probe_2", "Channel 3", "ch3": the channel a multi-probe device names.
+CHANNEL = re.compile(r"(?:probe|channel|ch)[\s_-]*([1-6])(?![0-9])")
+MAX_CHANNELS = 6
 BRAND = "Home Assistant"
 
 UNITS = {
@@ -126,8 +129,8 @@ class BraaiForwarder:
 
         return remove
 
-    def _address(self, entity_id: str, used: set[str]) -> str:
-        """The device's Bluetooth address when HA knows it, so picked probes match in Braai."""
+    def _device_mac(self, entity_id: str) -> str | None:
+        """The device's Bluetooth or network address when HA knows it, so picked probes match in Braai."""
         entity = er.async_get(self.hass).async_get(entity_id)
         if entity and entity.device_id:
             device = dr.async_get(self.hass).async_get(entity.device_id)
@@ -136,57 +139,93 @@ class BraaiForwarder:
                     if kind not in (dr.CONNECTION_BLUETOOTH, dr.CONNECTION_NETWORK_MAC):
                         continue
                     address = dr.format_mac(value).upper()
-                    if MAC.match(address) and address not in used:
+                    if MAC.match(address):
                         return address
-        return synthetic_address(self.entry.entry_id, entity_id)
+        return None
+
+    def _is_own(self, entity_id: str) -> bool:
+        """Braai's own sensors echo what Braai already has; sending them back would loop."""
+        entity = er.async_get(self.hass).async_get(entity_id)
+        return entity is not None and entity.platform == DOMAIN
 
     def _name(self, entity_id: str, state: State) -> str:
         name = str(state.attributes.get("friendly_name") or entity_id)
         return name.strip()[:64] or entity_id[:64]
 
+    def _plan(self) -> list[tuple[str, str, list[tuple[str, str]]]]:
+        """(address, kind, [(entity_id, slot)]) for every configured sensor, readings or not.
+
+        Addresses never depend on which sensors have a reading right now, so a
+        probe keeps its address (and its history in Braai) while a sibling drops.
+        Several picked sensors on one device become that device's channels
+        (probe1..probe6, the roles Braai uses for multi-probe thermometers).
+        """
+        meat = [entity_id for entity_id in self.meat_sensors if not self._is_own(entity_id)]
+        groups: dict[str, list[str]] = {}
+        for entity_id in meat:
+            mac = self._device_mac(entity_id)
+            groups.setdefault(mac or f"entity:{entity_id}", []).append(entity_id)
+
+        plan: list[tuple[str, str, list[tuple[str, str]]]] = []
+        used: set[str] = set()
+        for key, entity_ids in groups.items():
+            if key.startswith("entity:"):
+                address = synthetic_address(self.entry.entry_id, entity_ids[0])
+                plan.append((address, "probe", [(entity_ids[0], "tip")]))
+            elif len(entity_ids) == 1:
+                address = key
+                plan.append((address, "probe", [(entity_ids[0], "tip")]))
+            else:
+                address = key
+                plan.append((address, "probe", self._channels(entity_ids)))
+            used.add(address)
+
+        pit = self.pit_sensor
+        if pit and not self._is_own(pit):
+            mac = self._device_mac(pit)
+            address = mac if mac and mac not in used else synthetic_address(self.entry.entry_id, pit)
+            plan.append((address, "gauge", [(pit, "grill")]))
+        return plan
+
+    def _channels(self, entity_ids: list[str]) -> list[tuple[str, str]]:
+        """Give each sensor on a multi-probe device its channel, from its name when it says one."""
+        taken: dict[str, int] = {}
+        for entity_id in entity_ids:
+            state = self.hass.states.get(entity_id)
+            label = f"{entity_id} {state.attributes.get('friendly_name', '') if state else ''}".lower()
+            match = CHANNEL.search(label)
+            if match and int(match.group(1)) not in taken.values():
+                taken[entity_id] = int(match.group(1))
+        free = [n for n in range(1, MAX_CHANNELS + 1) if n not in taken.values()]
+        out: list[tuple[str, str]] = []
+        for entity_id in entity_ids:
+            number = taken.get(entity_id) or (free.pop(0) if free else None)
+            if number is not None:
+                out.append((entity_id, f"probe{number}"))
+        return out
+
     @callback
     def build_devices(self, now: datetime | None = None) -> list[dict[str, Any]]:
-        """The post body's devices: one probe per meat sensor and one gauge for the pit."""
+        """The post body's devices: the picked meat sensors as probes and the pit as a gauge."""
         now = now or dt_util.utcnow()
         devices: list[dict[str, Any]] = []
-        sensors = [(entity_id, "probe", "tip") for entity_id in self.meat_sensors]
-        if self.pit_sensor:
-            sensors.append((self.pit_sensor, "gauge", "grill"))
-
-        # Give every configured sensor its address up front, whether or not it has
-        # a reading now, so a sensor never takes over a sibling's address (and
-        # its history in Braai) while that sibling is unavailable.
-        addresses: dict[str, str] = {}
-        used: set[str] = set()
-        for entity_id, _kind, _slot in sensors:
-            if entity_id in addresses:
+        for address, kind, members in self._plan():
+            sensors: list[dict[str, Any]] = []
+            model: str | None = None
+            for entity_id, slot in members:
+                state = self.hass.states.get(entity_id)
+                value = temperature_f(state, now)
+                if value is None or state is None:
+                    continue
+                sensors.append({"slot": slot, "tempF": value})
+                model = model or self._name(entity_id, state)
+            if not sensors:
                 continue
-            address = self._address(entity_id, used)
-            if address in used:
-                continue
-            used.add(address)
-            addresses[entity_id] = address
-
-        sent: set[str] = set()
-        for entity_id, kind, slot in sensors:
-            address = addresses.get(entity_id)
-            if address is None or address in sent:
-                continue
-            state = self.hass.states.get(entity_id)
-            value = temperature_f(state, now)
-            if value is None or state is None:
-                continue
-            sent.add(address)
             devices.append(
                 {
                     "address": address,
                     "protocol": PROTOCOL,
-                    "normalized": {
-                        "kind": kind,
-                        "brand": BRAND,
-                        "model": self._name(entity_id, state),
-                        "sensors": [{"slot": slot, "tempF": value}],
-                    },
+                    "normalized": {"kind": kind, "brand": BRAND, "model": model, "sensors": sensors},
                 }
             )
         return devices

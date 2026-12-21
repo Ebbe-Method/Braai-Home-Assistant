@@ -10,6 +10,7 @@ from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     EntitySelector,
@@ -94,12 +95,19 @@ class BraaiConfigFlow(ConfigFlow, domain=DOMAIN):
 class BraaiOptionsFlow(OptionsFlow):
     """Pick which temperature sensors Home Assistant sends to Braai. All optional."""
 
+    def _own_entities(self) -> set[str]:
+        registry = er.async_get(self.hass)
+        return {entry.entity_id for entry in registry.entities.values() if entry.platform == DOMAIN}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             meat = list(dict.fromkeys(user_input.get(CONF_MEAT_SENSORS) or []))
             pit = user_input.get(CONF_PIT_SENSOR) or None
-            if len(meat) > MAX_MEAT_SENSORS:
+            own = self._own_entities()
+            if any(entity_id in own for entity_id in [*meat, pit]):
+                errors["base"] = "own_sensor"
+            elif len(meat) > MAX_MEAT_SENSORS:
                 errors[CONF_MEAT_SENSORS] = "too_many_probes"
             elif pit and pit in meat:
                 errors[CONF_PIT_SENSOR] = "pit_is_probe"
@@ -110,12 +118,21 @@ class BraaiOptionsFlow(OptionsFlow):
                 return self.async_create_entry(data=options)
 
         current = user_input or self.config_entry.options
-        temperature = EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.TEMPERATURE)
+        # Braai's own sensors show what Braai already has; offering them would loop.
+        exclude = sorted(self._own_entities())
+        temperature = EntitySelectorConfig(
+            domain="sensor", device_class=SensorDeviceClass.TEMPERATURE, exclude_entities=exclude
+        )
         pit_default = current.get(CONF_PIT_SENSOR)
         schema = vol.Schema(
             {
                 vol.Optional(CONF_MEAT_SENSORS, default=list(current.get(CONF_MEAT_SENSORS, []))): EntitySelector(
-                    EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.TEMPERATURE, multiple=True)
+                    EntitySelectorConfig(
+                        domain="sensor",
+                        device_class=SensorDeviceClass.TEMPERATURE,
+                        multiple=True,
+                        exclude_entities=exclude,
+                    )
                 ),
                 (vol.Optional(CONF_PIT_SENSOR, description={"suggested_value": pit_default})): EntitySelector(
                     temperature

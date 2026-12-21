@@ -201,5 +201,41 @@ async def test_sibling_keeps_its_address_when_first_probe_drops(hass: HomeAssist
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
+    # Both picks are channels of one device: the live one keeps its own channel.
     devices = entry.runtime_data.forwarder.build_devices()
-    assert [d["address"] for d in devices] == [synthetic_address(entry.entry_id, "sensor.probe_2")]
+    assert devices == [
+        {
+            "address": "EC:E3:34:AA:9E:66",
+            "protocol": "home_assistant",
+            "normalized": {
+                "kind": "probe",
+                "brand": "Home Assistant",
+                "model": "sensor.probe_2",
+                "sensors": [{"slot": "probe2", "tempF": 140.0}],
+            },
+        }
+    ]
+
+    hass.states.async_set("sensor.probe_1", "120", {"unit_of_measurement": "°F", "device_class": "temperature"})
+    devices = entry.runtime_data.forwarder.build_devices()
+    assert devices[0]["normalized"]["sensors"] == [
+        {"slot": "probe1", "tempF": 120.0},
+        {"slot": "probe2", "tempF": 140.0},
+    ]
+
+
+async def test_never_forwards_braais_own_sensors(hass: HomeAssistant, aioclient_mock, state) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    entry = MockConfigEntry(domain="braai", title="Braai", unique_id="tok-ha", data={"api_key": "k"})
+    entry.add_to_hass(hass)
+    aioclient_mock.get(STATE_URL, json=state)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    own = [e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)]
+    own_temp = next(entity_id for entity_id in own if entity_id.startswith("sensor.") and "temp" in entity_id)
+    hass.config_entries.async_update_entry(entry, options={CONF_MEAT_SENSORS: [], CONF_PIT_SENSOR: own_temp})
+    await hass.async_block_till_done()
+    hass.states.async_set(own_temp, "250", {"unit_of_measurement": "°F", "device_class": "temperature"})
+    assert entry.runtime_data.forwarder.build_devices() == []

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
 from custom_components.braai.const import CONF_MEAT_SENSORS, CONF_PIT_SENSOR, DOMAIN
 
@@ -83,6 +84,16 @@ async def test_options_flow_picks_sensors(hass: HomeAssistant, aioclient_mock, s
         {CONF_MEAT_SENSORS: [f"sensor.probe_{i}" for i in range(9)]},
     )
     assert result["errors"] == {CONF_MEAT_SENSORS: "too_many_probes"}
+
+    # Braai's own temperature sensors would loop back into Braai.
+    from homeassistant.helpers import entity_registry as er
+
+    own = [e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)]
+    own_temp = next(entity_id for entity_id in own if entity_id.startswith("sensor.") and "temp" in entity_id)
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_MEAT_SENSORS: ["sensor.probe_1"], CONF_PIT_SENSOR: own_temp}
+        )
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
