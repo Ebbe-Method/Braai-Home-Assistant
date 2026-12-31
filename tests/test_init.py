@@ -32,6 +32,10 @@ async def test_setup_creates_cook_and_box_entities(hass: HomeAssistant, aioclien
     assert hass.states.get("sensor.braai_progress").state == "25"
     assert float(hass.states.get("sensor.braai_meat_temperature").state) == 165.2
     assert hass.states.get("sensor.braai_meat_2_temperature").state == "unknown"
+    assert hass.states.get("sensor.braai_ambient_temperature").state == "unknown"
+    assert hass.states.get("sensor.braai_ambient_2_temperature").state == "unknown"
+    assert hass.states.get("sensor.braai_ambient_3_temperature").state == "unknown"
+    assert hass.states.get("sensor.braai_ambient_4_temperature").state == "unknown"
     assert hass.states.get("binary_sensor.braai_cooking").state == "on"
     assert hass.states.get("binary_sensor.braai_running_late").state == "on"
     assert hass.states.get("binary_sensor.braai_cook_waiting_to_start").state == "off"
@@ -42,6 +46,7 @@ async def test_setup_creates_cook_and_box_entities(hass: HomeAssistant, aioclien
     probe = hass.states.get("sensor.backyard_box_chef_iq_cq60")
     assert float(probe.state) == 164.8
     assert probe.attributes["battery"] == 90
+    assert probe.attributes["ambient_f"] == 240
     assert hass.states.get("binary_sensor.home_assistant_online") is None
     # No sensors picked, so nothing is sent and the diagnostic sensor is not made.
     assert hass.states.get("sensor.braai_last_sent_to_braai") is None
@@ -71,6 +76,27 @@ async def test_removed_box_takes_its_device_along(hass: HomeAssistant, aioclient
     await hass.async_block_till_done()
     assert [d.name for d in dr.async_entries_for_config_entry(registry, entry.entry_id)] == ["Braai"]
     assert hass.states.get("binary_sensor.backyard_box_online") is None
+
+
+async def test_probe_ambient_sensors_follow_payload(hass: HomeAssistant, aioclient_mock, state, entry) -> None:
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    state["cook"]["temperatures"] = {
+        "meat": {"temperatureF": 165.2, "loggedAt": "2026-12-21T17:59:00Z"},
+        "ambient": {"temperatureF": 248, "loggedAt": "2026-12-21T17:59:40Z"},
+        "ambient_1": {"temperatureF": 241, "loggedAt": "2026-12-21T17:58:30Z"},
+        "ambient_2": {"temperatureF": 248, "loggedAt": "2026-12-21T17:59:40Z"},
+        "ambient_3": {"temperatureF": 230, "loggedAt": "2026-12-21T17:57:00Z"},
+        "pit": {"temperatureF": 250, "loggedAt": "2026-12-21T17:59:30Z"},
+    }
+    aioclient_mock.get(STATE_URL, json=state)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.braai_ambient_temperature").state) == 248
+    assert float(hass.states.get("sensor.braai_ambient_2_temperature").state) == 241
+    assert float(hass.states.get("sensor.braai_ambient_3_temperature").state) == 248
+    assert float(hass.states.get("sensor.braai_ambient_4_temperature").state) == 230
+    assert hass.states.get("sensor.braai_ambient_temperature").attributes["logged_at"] == "2026-12-21T17:59:40Z"
 
 
 async def test_metric_homes_see_celsius(hass: HomeAssistant, aioclient_mock, state, entry) -> None:

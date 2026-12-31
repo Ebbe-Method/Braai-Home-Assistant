@@ -33,7 +33,7 @@ Updated every 30 seconds.
 | Next step, Next step time | The next unfinished step in the plan |
 | Minutes behind, Running late | How far behind the plan the cook is (late at 10 minutes) |
 | Progress | Plan steps done, as a percentage |
-| Target, Meat, Meat 2, Meat 3, Ambient and Pit temperature | The latest temperatures logged on the cook |
+| Target, Meat, Meat 2, Meat 3, Ambient, Ambient 2, Ambient 3, Ambient 4 and Pit temperature | The latest temperatures logged on the cook. Ambient uses the first probe's air reading, or the newest extra probe air reading when the cook has no plain ambient log |
 | Cooking | On while a cook is running |
 | Cook waiting to start | On when a grill box heated up and Braai asks "Start this cook?" |
 | One device per grill box | Online, grill gauge, and each probe's tip temperature (ambient, rings and battery as attributes) |

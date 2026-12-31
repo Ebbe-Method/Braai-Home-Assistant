@@ -131,6 +131,9 @@ SENSORS: tuple[BraaiSensorDescription, ...] = (
     _temperature("meat_2_temperature", "meat_1"),
     _temperature("meat_3_temperature", "meat_2"),
     _temperature("ambient_temperature", "ambient"),
+    _temperature("ambient_2_temperature", "ambient_1"),
+    _temperature("ambient_3_temperature", "ambient_2"),
+    _temperature("ambient_4_temperature", "ambient_3"),
     _temperature("pit_temperature", "pit"),
 )
 

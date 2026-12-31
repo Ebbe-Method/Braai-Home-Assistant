@@ -96,6 +96,15 @@
       "ambient_temperature": {
         "name": "Ambient temperature"
       },
+      "ambient_2_temperature": {
+        "name": "Ambient 2 temperature"
+      },
+      "ambient_3_temperature": {
+        "name": "Ambient 3 temperature"
+      },
+      "ambient_4_temperature": {
+        "name": "Ambient 4 temperature"
+      },
       "pit_temperature": {
         "name": "Pit temperature"
       },
