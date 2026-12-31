@@ -29,4 +29,13 @@ MAX_MEAT_SENSORS: Final = 8
 PHASES: Final = ["idle", "planned", "cooking", "resting"]
 
 # Braai's own temperature locations on a cook.
-LOCATIONS: Final = ("meat", "meat_1", "meat_2", "ambient", "pit")
+LOCATIONS: Final = (
+    "meat",
+    "meat_1",
+    "meat_2",
+    "ambient",
+    "ambient_1",
+    "ambient_2",
+    "ambient_3",
+    "pit",
+)
